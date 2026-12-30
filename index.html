@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Grünring — race track and night city</title>
+  <meta name="description" content="A 3D browser racing game: a race track or a neon night city, three cars, drifting and a garage.">
+  <meta name="theme-color" content="#14181c">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314181c'/%3E%3Cpath d='M6 20c0-8 5-12 10-12s10 3 10 8-5 4-8 5-3 4-6 4-6-2-6-5z' fill='none' stroke='%23e23a2c' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:ital,wght@0,500;0,700;0,800;1,800&family=Sofia+Sans:wght@400;600&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  </script>
+</head>
+<body data-screen="loading">
+  <canvas id="scene" aria-label="Game view"></canvas>
+  <div id="fade"></div>
+
+  <div id="loading">
+    <p class="logo">Grünring</p>
+    <p id="loadingText">Loading…</p>
+  </div>
+
+  <!-- Главное меню -->
+  <section class="screen" id="screen-menu" aria-label="Main menu">
+    <div class="side">
+      <h1 class="logo">Grünring</h1>
+      <p class="lead"><span id="menuLength"></span> <span id="menuPlace"></span>. <span id="menuBest"></span></p>
+      <nav class="menu">
+        <div class="maps" role="group" aria-label="Choose a map">
+          <button data-act="map-forest">Race track<small>forest, day</small></button>
+          <button data-act="map-city">City<small>cyberpunk, night</small></button>
+        </div>
+        <button data-act="start">Start</button>
+        <button data-act="settings">Settings</button>
+        <button data-act="garage">Garage</button>
+      </nav>
+    </div>
+    <dl class="keys">
+      <div><dt><kbd>W</kbd></dt><dd>throttle</dd></div>
+      <div><dt><kbd>S</kbd></dt><dd>brake</dd></div>
+      <div><dt><kbd>A</kbd><kbd>D</kbd></dt><dd>steer</dd></div>
+      <div><dt><kbd>Space</kbd></dt><dd>handbrake</dd></div>
+      <div><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>gears</dd></div>
+      <div><dt><kbd>C</kbd></dt><dd>camera</dd></div>
+      <div><dt><kbd>V</kbd></dt><dd>gauges</dd></div>
+      <div class="cityOnly"><dt><kbd>M</kbd></dt><dd>map</dd></div>
+      <div><dt><kbd>R</kbd></dt><dd>reset to road</dd></div>
+      <div><dt><kbd>Esc</kbd></dt><dd>pause</dd></div>
+    </dl>
+  </section>
+
+  <!-- Настройки -->
+  <section class="screen" id="screen-settings" aria-label="Settings">
+    <div class="side panel">
+      <header><h2>Settings</h2><button class="back" data-act="back">Back</button></header>
+      <div class="scroll">
+        <label class="row range"><span>Car sound</span><output></output><input type="range" min="0" max="1" step="0.05" data-set="engineVolume" data-fmt="pct"></label>
+        <label class="row switch"><span>Music</span><input type="checkbox" data-set="musicOn"></label>
+        <label class="row range"><span>Music volume</span><output></output><input type="range" min="0" max="1" step="0.05" data-set="musicVolume" data-fmt="pct"></label>
+        <fieldset class="row seg"><legend>Language</legend>
+          <div>
+            <label><input type="radio" name="lang" value="en" data-set="lang"><span>English</span></label>
+            <label><input type="radio" name="lang" value="ru" data-set="lang"><span lang="ru">Русский</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="row seg"><legend>Graphics quality</legend>
+          <div>
+            <label><input type="radio" name="quality" value="low" data-set="quality"><span>Low</span></label>
+            <label><input type="radio" name="quality" value="medium" data-set="quality"><span>Medium</span></label>
+            <label><input type="radio" name="quality" value="high" data-set="quality"><span>High</span></label>
+          </div>
+          <small id="qualityNote"></small>
+        </fieldset>
+        <label class="row range"><span>Draw distance</span><output></output><input type="range" min="300" max="2500" step="100" data-set="drawDistance" data-fmt="dist"><small class="wide">Lower means thicker haze and an easier load on a slow computer; higher lets you see farther.</small></label>
+        <label class="row range"><span>Steering sensitivity</span><output></output><input type="range" min="0.5" max="1.6" step="0.05" data-set="sensitivity" data-fmt="pct"></label>
+        <label class="row switch"><span>Automatic gearbox<small>Shifts 1–6 by itself. R and N are always manual.</small></span><input type="checkbox" data-set="autoGear"></label>
+        <fieldset class="row"><legend>Race gauges</legend>
+          <div class="dashes" id="dashes"></div>
+          <small>Press V to switch the style while driving.</small>
+        </fieldset>
+        <label class="row switch"><span>FPS and telemetry</span><input type="checkbox" data-set="telemetry"></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- Гараж -->
+  <section class="screen" id="screen-garage" aria-label="Garage">
+    <div class="side panel">
+      <header><h2>Garage</h2><button class="back" data-act="back">Back</button></header>
+      <div class="scroll">
+        <fieldset class="row seg"><legend>Car</legend>
+          <div id="cars"></div>
+          <small id="carNote"></small>
+        </fieldset>
+        <fieldset class="row seg"><legend>Setup preset</legend>
+          <div id="presets"></div>
+          <small id="presetNote"></small>
+        </fieldset>
+        <fieldset class="row"><legend>Body colour</legend>
+          <div class="swatches" id="paints"></div>
+          <label class="custom"><input type="color" data-car="color"><span>Custom colour</span></label>
+        </fieldset>
+        <fieldset class="row seg"><legend>Wheels</legend>
+          <div id="rims"></div>
+          <div class="swatches small" id="rimPaints"></div>
+        </fieldset>
+        <label class="row range"><span>Ride height</span><output></output><input type="range" min="-35" max="50" step="5" data-car="clearance" data-fmt="mm"></label>
+        <label class="row range"><span>Spring stiffness</span><output></output><input type="range" min="0.5" max="1.7" step="0.05" data-car="stiffness" data-fmt="pct"></label>
+        <label class="row range"><span>Damping</span><output></output><input type="range" min="0.4" max="1.8" step="0.05" data-car="damping" data-fmt="pct"></label>
+        <label class="row range"><span>Camber</span><output></output><input type="range" min="-5" max="0" step="0.25" data-car="camber" data-fmt="deg"></label>
+        <label class="row range"><span>Track width</span><output></output><input type="range" min="-20" max="45" step="5" data-car="trackWidth" data-fmt="mm"></label>
+        <label class="row range"><span>Rear tyre grip</span><output></output><input type="range" min="0.7" max="1.1" step="0.05" data-car="rearGrip" data-fmt="pct"></label>
+        <label class="row range"><span>Steering lock</span><output></output><input type="range" min="0.8" max="1.5" step="0.05" data-car="steerLock" data-fmt="pct"></label>
+        <label class="row range"><span>Tyre tread</span><output></output><input type="range" min="0" max="1" step="0.25" data-car="tread" data-fmt="tread"></label>
+        <dl class="ratings" aria-label="Effect of the setup">
+          <div><dt>Cornering grip</dt><dd><i id="rate-corner"></i></dd></div>
+          <div><dt>Braking and traction</dt><dd><i id="rate-brake"></i></dd></div>
+          <div><dt>Steering response</dt><dd><i id="rate-response"></i></dd></div>
+          <div><dt>Bump handling</dt><dd><i id="rate-bumps"></i></dd></div>
+          <div><dt>Off-road ability</dt><dd><i id="rate-offroad"></i></dd></div>
+          <div><dt>Drift readiness</dt><dd><i id="rate-drift"></i></dd></div>
+        </dl>
+        <button class="plain" data-act="resetGarage">Reset to factory</button>
+      </div>
+    </div>
+    <p class="hint">Drag the car to look around</p>
+  </section>
+
+  <!-- Пауза -->
+  <section class="screen" id="screen-pause" aria-label="Pause">
+    <div class="side">
+      <h2 class="logo">Pause</h2>
+      <nav class="menu">
+        <button data-act="resume">Resume</button>
+        <button data-act="restart">Restart</button>
+        <button data-act="settings">Settings</button>
+        <button data-act="quit">Quit to main menu</button>
+      </nav>
+    </div>
+  </section>
+
+  <!-- Карта -->
+  <section class="screen" id="screen-map" aria-label="City map">
+    <canvas id="bigmap" aria-label="City map: click to set a destination"></canvas>
+    <div class="mapPanel">
+      <header><h2>Map</h2><button class="back" data-act="resume">Close</button></header>
+      <p id="mapInfo" aria-live="polite"></p>
+      <button class="go" id="mapGo" data-act="resume">Drive</button>
+      <button class="plain" id="mapClear" data-act="mapClear">Remove point</button>
+      <ul class="legend">
+        <li><i style="background:#81799c"></i>Road</li><li><i style="background:#1cbac0"></i>Overpass</li>
+        <li><i style="background:#1762dc"></i>River</li><li><i style="background:#3d3160;box-shadow:inset 0 0 0 2px #7661ad"></i>Building</li>
+        <li><i style="background:#1b142d;box-shadow:inset 0 0 0 1px #4a3f66"></i>Pavement, square</li><li><i class="ln"></i>Lap route</li>
+      </ul>
+    </div>
+    <div class="zoom"><button data-act="mapIn" aria-label="Zoom in">+</button><button data-act="mapOut" aria-label="Zoom out">−</button><button data-act="mapMe" class="me">Find me</button></div>
+  </section>
+
+  <!-- HUD -->
+  <div id="hud" aria-live="off">
+    <div class="timing">
+      <p id="lapNo">Lap 1</p>
+      <p id="lapTime">0:00.0</p>
+      <p id="lapInfo"></p>
+    </div>
+    <div class="hudButtons">
+      <button data-act="camera" title="Change camera (C)"><span id="camName">Chase</span><kbd>C</kbd></button>
+      <button data-act="pause" title="Pause and menu (Esc)">Pause<kbd>Esc</kbd></button>
+    </div>
+    <div class="center">
+      <p id="section"></p>
+      <p id="toast"></p>
+      <p id="count"></p>
+    </div>
+    <div id="nav"><svg id="navIcon" viewBox="0 0 48 48" aria-hidden="true"></svg><p><b id="navText"></b><span id="navLeft"></span></p></div>
+    <button id="mapBtn" data-act="map" title="Open map (M)" aria-label="Open map"><canvas id="map" width="360" height="280"></canvas><span>Map<kbd>M</kbd></span></button>
+    <canvas id="dash" aria-hidden="true"></canvas>
+    <p id="dashHint"></p>
+    <div class="cluster">
+      <ol id="gears" aria-label="Gears"></ol>
+      <div class="dial">
+        <svg viewBox="0 0 220 220" aria-hidden="true">
+          <g id="ticks"></g>
+          <path id="tachBg" /><path id="tachRed" /><path id="tachFg" />
+        </svg>
+        <p class="speed"><b id="speed">0</b><span>km/h</span></p>
+        <p class="gear" id="gear">N</p>
+      </div>
+      <p id="gearHint"></p>
+    </div>
+    <pre id="telemetry"></pre>
+  </div>
+
+  <!-- Сенсорное управление: видно только на устройствах без мыши -->
+  <div id="touch">
+    <div><button data-key="KeyA" aria-label="Left">◀</button><button data-key="KeyD" aria-label="Right">▶</button></div>
+    <div><button data-key="ArrowDown">−</button><button data-key="ArrowUp">+</button><button data-key="KeyR">Reset</button><button data-key="Space">Handbrake</button><button data-key="KeyS">Brake</button><button data-key="KeyW">Gas</button></div>
+  </div>
+
+  <noscript>The game needs JavaScript.</noscript>
+  <script>
+    // Понятное сообщение, если модули или CDN не загрузились
+    window.addEventListener('error', function (e) {
+      if (document.body.dataset.screen !== 'loading') return;
+      var ru = false; try { ru = JSON.parse(localStorage.getItem('gruenring.v1')).settings.lang === 'ru'; } catch (x) {}
+      document.getElementById('loadingText').textContent = location.protocol === 'file:'
+        ? (ru ? 'Откройте игру через локальный сервер: ' : 'Open the game through a local server: ') + 'python3 -m http.server'
+        : (ru ? 'Не удалось загрузить игру. Проверьте интернет и обновите страницу. ' : 'Could not load the game. Check your connection and reload. ') + (e.message || '');
+    }, true);
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
